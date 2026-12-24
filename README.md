@@ -14,7 +14,8 @@ Application web destinée aux musiciens et aux chorales. Elle sépare les pistes
 - Détection de la tonalité et des accords
 - Correction manuelle des accords et transposition synchronisée du son
 - Notes personnelles enregistrées pour chaque morceau
-- Débit de crédits par minute entamée, remboursé en cas d’échec de la séparation
+- 10 crédits offerts à l’inscription, débités par minute entamée et remboursés en cas d’échec
+- Recharges par packs via SasPay (Mobile Money)
 
 ## Architecture
 
@@ -30,6 +31,8 @@ Application web destinée aux musiciens et aux chorales. Elle sépare les pistes
 ```
 app/page.tsx            Connexion et envoi
 app/api/jobs/route.ts   Enregistrement d’un chant
+app/api/payments/       Checkout SasPay et vérification du paiement
+app/paiement/retour/    Confirmation de recharge
 app/globals.css         Styles
 components/Chants.tsx   Liste des chants et lecteur
 components/Accords.tsx  Accords, transposition, piano
@@ -41,6 +44,8 @@ schema.sql              Base de données
 ```
 
 Les migrations `supabase/migrations/20261224131930_song_notes_and_chord_corrections.sql` et `supabase/migrations/20261224132118_grant_song_feature_permissions.sql` ajoutent les notes de morceau et les droits nécessaires à la correction des accords. Elles ont été appliquées au projet Supabase associé à cette application.
+
+La migration `supabase/migrations/20261224133945_welcome_credits_and_checkout.sql` donne 10 crédits aux nouveaux comptes et consigne le bonus. Les crédits sont débités côté worker à partir de la durée mesurée par FFprobe. Les packs déjà configurés en base sont Découverte (10 crédits, 500 XOF), Musicien (60, 2 500 XOF) et Chorale (200, 7 000 XOF).
 
 ## Prérequis
 
@@ -58,7 +63,12 @@ Les migrations `supabase/migrations/20261224131930_song_notes_and_chord_correcti
 NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=
 SUPABASE_SECRET_KEY=
+SASPAY_API_KEY=sk_test_...
+SASPAY_ENV=sandbox
+SASPAY_COUNTRY=CI
 ```
+
+La clé SasPay reste côté serveur. Passe `SASPAY_ENV` à `production` avec une clé `sk_live_...` pour utiliser l’API de production. Le checkout et le statut du paiement suivent la [documentation officielle SasPay](https://docs.saspay.me/api-reference/payments/checkout-create).
 
 3. Installer les dépendances :
 

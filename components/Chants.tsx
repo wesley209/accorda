@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase'
 import Accords from './Accords'
 
 type Stem = { name: string; path: string }
-type Job = { id: string; title: string; status: string; stems: Stem[] }
+type Job = { id: string; title: string; status: string; error?: string | null; stems: Stem[] }
 
 const LABELS: Record<string, string> = {
   vocals: 'Voix', drums: 'Batterie', bass: 'Basse', other: 'Autres',
@@ -14,15 +14,20 @@ const STATUS: Record<string, string> = {
   uploaded: 'en attente', processing: 'séparation en cours', done: 'prêt', failed: 'échec',
 }
 
-export default function Chants() {
+export default function Chants({ onDetailChange }: { onDetailChange?: (open: boolean) => void }) {
   const [jobs, setJobs] = useState<Job[]>([])
   const [error, setError] = useState('')
   const [open, setOpen] = useState<Job | null>(null)
 
   useEffect(() => {
+    onDetailChange?.(open !== null)
+    if (open !== null) window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }, [open, onDetailChange])
+
+  useEffect(() => {
     async function load() {
       const { data, error } = await supabase.from('jobs')
-        .select('id, title, status, stems(name, path)')
+        .select('id, title, status, error, stems(name, path)')
         .order('created_at', { ascending: false })
       if (error) setError(error.message)
       else { setError(''); setJobs(data as Job[]) }
@@ -32,6 +37,14 @@ export default function Chants() {
     return () => clearInterval(timer)
   }, [])
 
+  if (open) return (
+    <section className="song-detail-page">
+      <button type="button" className="back-to-songs" onClick={() => setOpen(null)}>Retour au répertoire</button>
+      <div className="song-detail-heading"><span className="eyebrow"><i className="live-dot" /> MORCEAU SÉLECTIONNÉ</span><h2>{open.title}</h2><p>Écoute les pistes, ajuste la lecture et suis les accords en direct.</p></div>
+      <Lecteur key={open.id} job={open} />
+    </section>
+  )
+
   return (
     <section className="card">
       <h2>Mes chants</h2>
@@ -40,10 +53,9 @@ export default function Chants() {
       {jobs.map(j => (
         <button key={j.id} className="song" aria-pressed={open?.id === j.id}
           disabled={j.status !== 'done'} onClick={() => setOpen(j)}>
-          <span>{j.title}</span><small>{STATUS[j.status]}</small>
+          <span>{j.title}</span><span className="song-meta"><small>{STATUS[j.status]}</small>{j.error && <small className="job-error">{j.error}</small>}</span>
         </button>
       ))}
-      {open && <Lecteur key={open.id} job={open} />}
     </section>
   )
 }

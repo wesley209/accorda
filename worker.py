@@ -32,8 +32,15 @@ def process(job):
         source.write_bytes(bucket.download(job["source_path"]))
 
         # Débit des crédits AVANT le calcul
-        sb.rpc("start_job", {"p_job": job["id"],
-                             "p_duration": duration(source)}).execute()
+        try:
+            sb.rpc("start_job", {"p_job": job["id"],
+                                 "p_duration": duration(source)}).execute()
+        except Exception as e:
+            sb.table("jobs").update({
+                "status": "failed",
+                "error": str(e)[:500],
+            }).eq("id", job["id"]).eq("status", "uploaded").execute()
+            raise
         try:
             subprocess.run([sys.executable, "-m", "demucs", "--mp3",
                             "-o", str(tmp / "out"), str(source)], check=True)
