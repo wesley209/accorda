@@ -1,0 +1,4 @@
+The file soundtouch-processor.js is distributed from @soundtouchjs/audio-worklet 2.1.1.
+Copyright (c) Steve 'Cutter' Blades.
+Licensed under the Mozilla Public License 2.0 (MPL-2.0): https://mozilla.org/MPL/2.0/
+The corresponding source map is included as soundtouch-processor.js.map.

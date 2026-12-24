@@ -4,12 +4,13 @@ import { supabase } from '../lib/supabase'
 
 const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const BLACK = [1, 3, 6, 8, 10]
-type Chord = { start_s: number; end_s: number; chord: string }
+type Chord = { id: number; start_s: number; end_s: number; chord: string }
 
 function shift(label: string, n: number) {
   const m = label.match(/^([A-G]#?)(.*)$/)
   if (!m) return label
-  return NOTES[(NOTES.indexOf(m[1]) + n + 12) % 12] + m[2]
+  const index = NOTES.indexOf(m[1])
+  return NOTES[((index + n) % 12 + 12) % 12] + m[2]
 }
 
 const INTERVALS: Record<string, number[]> = {
@@ -24,14 +25,17 @@ function keysOf(label: string) {
   return (INTERVALS[m[2]] ?? []).map(i => root + i)
 }
 
-export default function Accords({ jobId, getTime }: { jobId: string; getTime: () => number }) {
+export default function Accords({ jobId, getTime, steps, setSteps }: { jobId: string; getTime: () => number; steps: number; setSteps: (next: number) => void }) {
   const [chords, setChords] = useState<Chord[]>([])
   const [musicalKey, setMusicalKey] = useState('')
-  const [steps, setSteps] = useState(0)
   const [time, setTime] = useState(0)
+  const [editing, setEditing] = useState<number | null>(null)
+  const [draft, setDraft] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [message, setMessage] = useState('')
 
   useEffect(() => {
-    supabase.from('chords').select('start_s, end_s, chord').eq('job_id', jobId)
+    supabase.from('chords').select('id, start_s, end_s, chord').eq('job_id', jobId)
       .order('start_s').then(({ data }) => setChords((data ?? []) as Chord[]))
     supabase.from('jobs').select('musical_key').eq('id', jobId).single()
       .then(({ data }) => setMusicalKey(data?.musical_key ?? ''))
@@ -51,16 +55,44 @@ export default function Accords({ jobId, getTime }: { jobId: string; getTime: ()
   const whites = Array.from({ length: 24 }, (_, i) => i).filter(i => !BLACK.includes(i % 12))
   const width = 100 / whites.length
 
+  async function saveChord() {
+    if (editing === null) return
+    const visibleValue = draft.trim()
+    if (!/^[A-G](?:#)?(?:m7|maj7|m|7|sus2|sus4|dim|aug)?$/.test(visibleValue)) {
+      setMessage('Entre un accord valide, par exemple Am, F#7 ou Cmaj7.')
+      return
+    }
+    const value = shift(visibleValue, -steps)
+    setSaving(true)
+    setMessage('')
+    const { error } = await supabase.from('chords').update({ chord: value }).eq('id', editing).eq('job_id', jobId)
+    setSaving(false)
+    if (error) {
+      setMessage(`Enregistrement impossible : ${error.message}`)
+      return
+    }
+    setChords(items => items.map(item => item.id === editing ? { ...item, chord: value } : item))
+    setEditing(null)
+    setMessage('Accord corrigé.')
+  }
+
   return (
     <div className="card">
       <p>Tonalité : {shift(musicalKey, steps)}</p>
       <div className="row">
-        <button onClick={() => setSteps(s => s - 1)} aria-label="Baisser d'un demi-ton">−</button>
+        <button onClick={() => setSteps(steps - 1)} aria-label="Baisser d'un demi-ton">−</button>
         <span>Transposition : {steps > 0 ? `+${steps}` : steps}</span>
-        <button onClick={() => setSteps(s => s + 1)} aria-label="Monter d'un demi-ton">+</button>
+        <button onClick={() => setSteps(steps + 1)} aria-label="Monter d'un demi-ton">+</button>
       </div>
       <p className="chord">{label || '…'}</p>
       <p className="soft row">Ensuite : {next ? shift(next.chord, steps) : 'fin'}</p>
+      {current && <div className="chord-edit">
+        {editing === current.id ? <>
+          <label htmlFor="chord-correction">Corriger cet accord</label>
+          <div className="chord-edit-row"><input id="chord-correction" value={draft} onChange={event => setDraft(event.target.value)} maxLength={10} /><button type="button" disabled={saving} onClick={() => void saveChord()}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button><button type="button" onClick={() => { setEditing(null); setMessage('') }}>Annuler</button></div>
+        </> : <button type="button" className="edit-chord-button" onClick={() => { setDraft(label); setEditing(current.id); setMessage('') }}>Corriger l’accord</button>}
+        {message && <p role="status">{message}</p>}
+      </div>}
       <div style={{ position: 'relative', height: 120 }}>
         {whites.map((n, i) => (
           <div key={n} style={{ position: 'absolute', left: `${i * width}%`, width: `${width}%`,

@@ -49,7 +49,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
     <main className="auth-page page-enter">
       <nav className="auth-nav">
         <a className="brand" href="/" aria-label="Accorda, accueil"><span className="brand-mark">♫</span><span>accorda<span className="brand-dot">.</span></span></a>
-        <a className="back-home" href="/">← Retour à l’accueil</a>
+        <a className="back-home" href="/">Retour à l’accueil</a>
       </nav>
       <section className="auth-page-content">
         <div className="auth-page-copy">

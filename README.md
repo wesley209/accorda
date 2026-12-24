@@ -8,8 +8,12 @@ Application web destinée aux musiciens et aux chorales. Elle sépare les pistes
 - Envoi de fichiers audio ou vidéo (50 Mo maximum)
 - Séparation en quatre pistes : voix, batterie, basse et autres
 - Lecteur synchronisé avec coupure et solo par piste
+- Lecture avec pause, reprise, déplacement dans le morceau et vitesse réglable
+- Boucle A/B pour répéter un passage
+- Réglage de volume et téléchargement de chaque piste séparée
 - Détection de la tonalité et des accords
-- Transposition des accords et du piano (le son n’est pas transposé)
+- Correction manuelle des accords et transposition synchronisée du son
+- Notes personnelles enregistrées pour chaque morceau
 - Débit de crédits par minute entamée, remboursé en cas d’échec de la séparation
 
 ## Architecture
@@ -29,11 +33,14 @@ app/api/jobs/route.ts   Enregistrement d’un chant
 app/globals.css         Styles
 components/Chants.tsx   Liste des chants et lecteur
 components/Accords.tsx  Accords, transposition, piano
+supabase/migrations/    Notes de morceau et correction des accords
 lib/supabase.ts         Client Supabase
 worker.py               Séparation des chants en attente
 analyse.py              Tonalité et accords
 schema.sql              Base de données
 ```
+
+Les migrations `supabase/migrations/20261224131930_song_notes_and_chord_corrections.sql` et `supabase/migrations/20261224132118_grant_song_feature_permissions.sql` ajoutent les notes de morceau et les droits nécessaires à la correction des accords. Elles ont été appliquées au projet Supabase associé à cette application.
 
 ## Prérequis
 
