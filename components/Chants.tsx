@@ -80,10 +80,6 @@ function Lecteur({ job }: { job: Job }) {
   const [solo, setSolo] = useState<string | null>(null)
   const [volumes, setVolumes] = useState<number[]>([])
   const [downloading, setDownloading] = useState<string | null>(null)
-  const [note, setNote] = useState('')
-  const [noteStatus, setNoteStatus] = useState('')
-  const [notesLoading, setNotesLoading] = useState(true)
-  const [notesSaving, setNotesSaving] = useState(false)
   const [error, setError] = useState('')
   const startedAt = useRef<number | null>(null)
   const playOffset = useRef(0)
@@ -143,19 +139,6 @@ function Lecteur({ job }: { job: Job }) {
     load().catch(e => { if (!cancelled) setError(`Chargement échoué : ${e.message}`) })
     return () => { cancelled = true; audio.close() }
   }, [job])
-
-  useEffect(() => {
-    let cancelled = false
-    setNotesLoading(true)
-    supabase.from('job_notes').select('content').eq('job_id', job.id).maybeSingle()
-      .then(({ data, error: noteError }) => {
-        if (cancelled) return
-        if (noteError) setNoteStatus(`Notes indisponibles : ${noteError.message}`)
-        else setNote(data?.content ?? '')
-        setNotesLoading(false)
-      })
-    return () => { cancelled = true }
-  }, [job.id])
 
   useEffect(() => {
     job.stems.forEach((s, i) => {
@@ -313,25 +296,6 @@ function Lecteur({ job }: { job: Job }) {
     setDownloading(null)
   }
 
-  async function saveNote() {
-    setNotesSaving(true)
-    setNoteStatus('')
-    const { data: { user } } = await supabase.auth.getUser()
-    if (!user) {
-      setNoteStatus('Connecte-toi pour enregistrer tes notes.')
-      setNotesSaving(false)
-      return
-    }
-    const { error: noteError } = await supabase.from('job_notes').upsert({
-      job_id: job.id,
-      user_id: user.id,
-      content: note,
-      updated_at: new Date().toISOString(),
-    })
-    setNotesSaving(false)
-    setNoteStatus(noteError ? `Enregistrement impossible : ${noteError.message}` : 'Note enregistrée.')
-  }
-
   return (
     <div className="card">
       <h3>{job.title}</h3>
@@ -348,7 +312,7 @@ function Lecteur({ job }: { job: Job }) {
           <option value="0.75">0,75×</option><option value="1">1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option>
         </select>
       </label>
-      <div className="pitch-control"><span>Transposition du son et des accords</span><div><button type="button" aria-label="Baisser la tonalité du son" disabled={!pitchAvailable || transposeSteps <= -6} onClick={() => changeTranspose(transposeSteps - 1)}>−</button><strong>{transposeSteps > 0 ? `+${transposeSteps}` : transposeSteps} demi-ton${Math.abs(transposeSteps) === 1 ? '' : 's'}</strong><button type="button" aria-label="Monter la tonalité du son" disabled={!pitchAvailable || transposeSteps >= 6} onClick={() => changeTranspose(transposeSteps + 1)}>+</button></div></div>
+      <div className="pitch-control"><span>Transposition du son et des accords</span><div><button type="button" aria-label="Baisser la tonalité du son" disabled={!pitchAvailable || transposeSteps <= -6} onClick={() => changeTranspose(transposeSteps - 1)}>−</button><strong>{transposeSteps > 0 ? `+${transposeSteps}` : transposeSteps} {Math.abs(transposeSteps) === 1 ? 'demi-ton' : 'demi-tons'}</strong><button type="button" aria-label="Monter la tonalité du son" disabled={!pitchAvailable || transposeSteps >= 6} onClick={() => changeTranspose(transposeSteps + 1)}>+</button></div></div>
       <div className="loop-controls">
         <button type="button" disabled={!ready} onClick={markLoopStart}>Début A <span>{loopStart === null ? '—:——' : formatTime(loopStart)}</span></button>
         <button type="button" disabled={!ready || loopStart === null} onClick={markLoopEnd}>Fin B <span>{loopEnd === null ? '—:——' : formatTime(loopEnd)}</span></button>
@@ -370,11 +334,6 @@ function Lecteur({ job }: { job: Job }) {
           <button onClick={() => void downloadStem(s)} disabled={downloading === s.name}>{downloading === s.name ? 'Préparation…' : 'Télécharger'}</button>
         </div>
       ))}
-      <section className="song-notes">
-        <label htmlFor={`notes-${job.id}`}>Mes notes sur ce morceau</label>
-        <textarea id={`notes-${job.id}`} maxLength={5000} placeholder="Repères, passages à retravailler, consignes…" value={note} disabled={notesLoading} onChange={event => setNote(event.target.value)} />
-        <div className="notes-actions"><span role="status">{notesLoading ? 'Chargement des notes…' : noteStatus}</span><button type="button" onClick={() => void saveNote()} disabled={notesLoading || notesSaving}>{notesSaving ? 'Enregistrement…' : 'Enregistrer la note'}</button></div>
-      </section>
       <Accords jobId={job.id} getTime={getTime} steps={transposeSteps} setSteps={changeTranspose} />
     </div>
   )

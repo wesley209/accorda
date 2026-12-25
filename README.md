@@ -14,7 +14,6 @@ Application web destinée aux musiciens et aux chorales. Elle sépare les pistes
 - Réglage de volume et téléchargement de chaque piste séparée
 - Détection de la tonalité et des accords
 - Correction manuelle des accords et transposition synchronisée du son
-- Notes personnelles enregistrées pour chaque morceau
 - 10 crédits offerts à l’inscription, débités par minute entamée et remboursés en cas d’échec
 - Recharges par packs via SasPay (Mobile Money)
 
@@ -45,7 +44,7 @@ analyse.py              Tonalité et accords
 schema.sql              Base de données
 ```
 
-Les migrations `supabase/migrations/20261224131930_song_notes_and_chord_corrections.sql` et `supabase/migrations/20261224132118_grant_song_feature_permissions.sql` ajoutent les notes de morceau et les droits nécessaires à la correction des accords. Elles ont été appliquées au projet Supabase associé à cette application.
+Les migrations `supabase/migrations/20261224131930_song_notes_and_chord_corrections.sql` et `supabase/migrations/20261224132118_grant_song_feature_permissions.sql` ajoutent les tables de morceau et les droits nécessaires à la correction des accords. Elles ont été appliquées au projet Supabase associé à cette application.
 
 La migration `supabase/migrations/20261224133945_welcome_credits_and_checkout.sql` donne 10 crédits aux nouveaux comptes et consigne le bonus. Les crédits sont débités côté worker à partir de la durée mesurée par FFprobe. Les packs déjà configurés en base sont Découverte (10 crédits, 500 XOF), Musicien (60, 2 500 XOF) et Chorale (200, 7 000 XOF).
 
