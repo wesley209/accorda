@@ -84,6 +84,7 @@ function Lecteur({ job }: { job: Job }) {
   const startedAt = useRef<number | null>(null)
   const playOffset = useRef(0)
   const speedRef = useRef(1)
+  const transposeRef = useRef(0)
   const loopStartRef = useRef<number | null>(null)
   const loopEndRef = useRef<number | null>(null)
   const loopEnabledRef = useRef(false)
@@ -96,6 +97,16 @@ function Lecteur({ job }: { job: Job }) {
   useEffect(() => {
     const audio = new AudioContext()
     ctx.current = audio
+    const compressor = audio.createDynamicsCompressor()
+    compressor.threshold.value = -6
+    compressor.knee.value = 0
+    compressor.ratio.value = 12
+    compressor.attack.value = 0.003
+    compressor.release.value = 0.18
+    const output = audio.createGain()
+    output.gain.value = 0.85
+    compressor.connect(output)
+    output.connect(audio.destination)
     let cancelled = false
     async function load() {
       let canTranspose = true
@@ -118,7 +129,7 @@ function Lecteur({ job }: { job: Job }) {
       setDuration(decoded[0]?.duration ?? 0)
       gains.current = decoded.map(() => {
         const g = audio.createGain()
-        g.connect(audio.destination)
+        g.connect(compressor)
         return g
       })
       pitchNodes.current = []
@@ -167,8 +178,8 @@ function Lecteur({ job }: { job: Job }) {
       src.buffer = buffer
       src.playbackRate.value = speedRef.current
       const pitchNode = pitchNodes.current[i]
-      if (pitchNode) {
-        pitchNode.pitchSemitones.value = transposeSteps
+      if (pitchNode && (transposeRef.current !== 0 || speedRef.current !== 1)) {
+        pitchNode.pitchSemitones.value = transposeRef.current
         pitchNode.playbackRate.value = speedRef.current
         src.connect(pitchNode)
       } else src.connect(gains.current[i])
@@ -254,9 +265,16 @@ function Lecteur({ job }: { job: Job }) {
   }
 
   function changeTranspose(next: number) {
+    transposeRef.current = next
     setTransposeSteps(next)
     const audio = ctx.current
     if (audio) pitchNodes.current.forEach(node => node.pitchSemitones.setTargetAtTime(next, audio.currentTime, 0.03))
+    if (playing) {
+      const position = getTime()
+      stopSources()
+      startedAt.current = null
+      void playFrom(position)
+    }
   }
 
   useEffect(() => {
