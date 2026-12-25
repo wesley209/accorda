@@ -6,6 +6,7 @@ Application web destinée aux musiciens et aux chorales. Elle sépare les pistes
 
 - Comptes utilisateurs (e-mail et mot de passe)
 - Profil personnel modifiable (nom, pratique musicale, instruments et découverte d’Accorda)
+- Préférences enregistrées : interface en français ou anglais, thème clair ou sombre
 - Envoi de fichiers audio ou vidéo (50 Mo maximum)
 - Séparation en quatre pistes : voix, batterie, basse et autres
 - Lecteur synchronisé avec coupure et solo par piste
@@ -31,6 +32,7 @@ Application web destinée aux musiciens et aux chorales. Elle sépare les pistes
 ```
 app/page.tsx            Connexion et envoi
 app/espace/page.tsx     Profil personnel
+app/providers.tsx       Préférences globales de langue et de thème
 app/api/jobs/route.ts   Enregistrement d’un chant
 app/api/payments/       Checkout SasPay et vérification du paiement
 app/paiement/retour/    Confirmation de recharge
@@ -39,6 +41,7 @@ components/Chants.tsx   Liste des chants et lecteur
 components/Accords.tsx  Accords, transposition, piano
 supabase/migrations/    Notes de morceau et correction des accords
 lib/supabase.ts         Client Supabase
+lib/preferences.tsx     Traductions français/anglais et préférences visuelles
 worker.py               Séparation des chants en attente
 analyse.py              Tonalité et accords
 schema.sql              Base de données
@@ -49,6 +52,8 @@ Les migrations `supabase/migrations/20261224131930_song_notes_and_chord_correcti
 La migration `supabase/migrations/20261224133945_welcome_credits_and_checkout.sql` donne 10 crédits aux nouveaux comptes et consigne le bonus. Les crédits sont débités côté worker à partir de la durée mesurée par FFprobe. Les packs déjà configurés en base sont Découverte (10 crédits, 500 XOF), Musicien (60, 2 500 XOF) et Chorale (200, 7 000 XOF).
 
 La migration `supabase/migrations/20261225223433_profile_details_and_self_edit.sql` enregistre les informations musicales du profil, récupère celles déjà fournies à l’inscription et autorise chaque utilisateur à modifier uniquement ses propres informations.
+
+La migration `supabase/migrations/20261225232615_add_language_and_theme_preferences.sql` ajoute les préférences de langue et de thème au profil.
 
 ## Prérequis
 

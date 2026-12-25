@@ -3,6 +3,13 @@
 :root{color-scheme:light;--paper:#f7f8f5;--white:#fff;--ink:#17231f;--muted:#7e8982;--line:#e7eae5;--green:#b9f36a;--deep:#17251e;--soft:#d8e2d9;--orange:#ff986e}
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
+html[data-theme=dark]{color-scheme:dark;--paper:#111512;--white:#1b221d;--ink:#eef2ec;--muted:#a1ada4;--line:#303a32;--soft:#263129}
+html[data-theme=dark] body{background:var(--paper);color:var(--ink)}
+html[data-theme=dark] .auth-card,html[data-theme=dark] .profile-card,html[data-theme=dark] .library-shell .card,html[data-theme=dark] .credits-widget,html[data-theme=dark] .credit-packs,html[data-theme=dark] .credit-packs button,html[data-theme=dark] .library-shell .song,html[data-theme=dark] .library-shell .track button,html[data-theme=dark] .library-shell .row button,html[data-theme=dark] .back-to-songs,html[data-theme=dark] .auth-card input,html[data-theme=dark] .auth-select,html[data-theme=dark] .other-instrument,html[data-theme=dark] .profile-input,html[data-theme=dark] .speed-control select{background-color:var(--white);color:var(--ink);border-color:var(--line)}
+html[data-theme=dark] .drop{background:#1b221d;border-color:#465447}html[data-theme=dark] .profile-readonly{background:var(--soft)}
+html[data-theme=dark] .credit-packs button:hover,html[data-theme=dark] .library-shell .song:hover{background:#252f27}html[data-theme=dark] .instrument-option{background:var(--white);border-color:var(--line);color:var(--muted)}html[data-theme=dark] .instrument-option:has(input:checked){background:#263322;border-color:#617b4c;color:#d7e9c8}
+html[data-theme=dark] .library-shell .track button:hover,html[data-theme=dark] .library-shell .row button:hover,html[data-theme=dark] .back-to-songs:hover{background:#263129}html[data-theme=dark] .payment-symbol{background:#263322;color:#c6eaa0}html[data-theme=dark] .payment-symbol.error{background:#392721;color:#ffb49d}
+.preference-fields{display:grid;gap:4px;padding:14px 0 12px;margin-bottom:4px;border-top:1px solid var(--line);border-bottom:1px solid var(--line)}.preference-fields h3{margin:0 0 3px;font-size:13px;letter-spacing:-.2px}
 body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 'DM Sans',sans-serif;-webkit-font-smoothing:antialiased}
 button,input{font:inherit}
 button{color:inherit}

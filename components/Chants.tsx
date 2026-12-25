@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import type { SoundTouchNode as SoundTouchNodeType } from '@soundtouchjs/audio-worklet'
 import { supabase } from '../lib/supabase'
 import Accords from './Accords'
+import { usePreferences, type TranslationKey } from '../lib/preferences'
 
 type Stem = { name: string; path: string }
 type Job = { id: string; title: string; status: string; error?: string | null; stems: Stem[] }
@@ -10,11 +11,12 @@ type Job = { id: string; title: string; status: string; error?: string | null; s
 const LABELS: Record<string, string> = {
   vocals: 'Voix', drums: 'Batterie', bass: 'Basse', other: 'Autres',
 }
-const STATUS: Record<string, string> = {
-  uploaded: 'en attente', processing: 'séparation en cours', done: 'prêt', failed: 'échec',
+const STATUS: Record<string, TranslationKey> = {
+  uploaded: 'status.uploaded', processing: 'status.processing', done: 'status.done', failed: 'status.failed',
 }
 
 export default function Chants({ onDetailChange }: { onDetailChange?: (open: boolean) => void }) {
+  const { t } = usePreferences()
   const [jobs, setJobs] = useState<Job[]>([])
   const [error, setError] = useState('')
   const [open, setOpen] = useState<Job | null>(null)
@@ -39,21 +41,21 @@ export default function Chants({ onDetailChange }: { onDetailChange?: (open: boo
 
   if (open) return (
     <section className="song-detail-page">
-      <button type="button" className="back-to-songs" onClick={() => setOpen(null)}>Retour au répertoire</button>
-      <div className="song-detail-heading"><span className="eyebrow"><i className="live-dot" /> MORCEAU SÉLECTIONNÉ</span><h2>{open.title}</h2><p>Écoute les pistes, ajuste la lecture et suis les accords en direct.</p></div>
+      <button type="button" className="back-to-songs" onClick={() => setOpen(null)}>{t('library.back')}</button>
+      <div className="song-detail-heading"><span className="eyebrow"><i className="live-dot" /> {t('library.selectedSong')}</span><h2>{open.title}</h2><p>{t('library.songDescription')}</p></div>
       <Lecteur key={open.id} job={open} />
     </section>
   )
 
   return (
     <section className="card">
-      <h2>Mes chants</h2>
+      <h2>{t('library.songList')}</h2>
       {error && <p role="alert">{error}</p>}
-      {jobs.length === 0 && <p>Envoie un premier chant.</p>}
+      {jobs.length === 0 && <p>{t('library.firstSong')}</p>}
       {jobs.map(j => (
         <button key={j.id} className="song"
           disabled={j.status !== 'done'} onClick={() => setOpen(j)}>
-          <span>{j.title}</span><span className="song-meta"><small>{STATUS[j.status]}</small>{j.error && <small className="job-error">{j.error}</small>}</span>
+          <span>{j.title}</span><span className="song-meta"><small>{t(STATUS[j.status] ?? 'status.failed')}</small>{j.error && <small className="job-error">{j.error}</small>}</span>
         </button>
       ))}
     </section>
@@ -61,6 +63,7 @@ export default function Chants({ onDetailChange }: { onDetailChange?: (open: boo
 }
 
 function Lecteur({ job }: { job: Job }) {
+  const { t } = usePreferences()
   const ctx = useRef<AudioContext | null>(null)
   const buffers = useRef<AudioBuffer[]>([])
   const gains = useRef<GainNode[]>([])
@@ -81,6 +84,8 @@ function Lecteur({ job }: { job: Job }) {
   const [volumes, setVolumes] = useState<number[]>([])
   const [downloading, setDownloading] = useState<string | null>(null)
   const [error, setError] = useState('')
+  const tRef = useRef(t)
+  tRef.current = t
   const startedAt = useRef<number | null>(null)
   const playOffset = useRef(0)
   const speedRef = useRef(1)
@@ -117,7 +122,7 @@ function Lecteur({ job }: { job: Job }) {
         await worklet.SoundTouchNode.register(audio, `${window.location.origin}/soundtouch-processor.js`)
       } catch {
         canTranspose = false
-        if (!cancelled) setError('La transposition audio n’est pas disponible dans ce navigateur.')
+        if (!cancelled) setError(tRef.current('player.transposeUnavailable'))
       }
       const decoded = await Promise.all(job.stems.map(async s => {
         const { data, error } = await supabase.storage.from('audio').download(s.path)
@@ -147,7 +152,7 @@ function Lecteur({ job }: { job: Job }) {
       setVolumes(decoded.map(() => 1))
       setReady(true)
     }
-    load().catch(e => { if (!cancelled) setError(`Chargement échoué : ${e.message}`) })
+    load().catch(e => { if (!cancelled) setError(tRef.current('player.loadFailed', { error: e.message })) })
     return () => { cancelled = true; audio.close() }
   }, [job])
 
@@ -299,7 +304,7 @@ function Lecteur({ job }: { job: Job }) {
     setError('')
     const { data, error: downloadError } = await supabase.storage.from('audio').download(stem.path)
     if (downloadError) {
-      setError(`Téléchargement échoué : ${downloadError.message}`)
+      setError(t('player.downloadFailed', { error: downloadError.message }))
       setDownloading(null)
       return
     }
@@ -320,38 +325,38 @@ function Lecteur({ job }: { job: Job }) {
       {error && <p role="alert">{error}</p>}
       <button className="primary" onClick={() => void toggle()} disabled={!ready}>
         {!ready
-          ? <span className="audio-loading" role="status" aria-label="Chargement des pistes">{Array.from({ length: 5 }, (_, index) => <i key={index} />)}</span>
-          : playing ? 'Pause' : time > 0 && time < duration ? 'Reprendre' : 'Écouter'}
+          ? <span className="audio-loading" role="status" aria-label={t('player.playLoading')}>{Array.from({ length: 5 }, (_, index) => <i key={index} />)}</span>
+          : playing ? t('player.pause') : time > 0 && time < duration ? t('player.resume') : t('player.play')}
       </button>
       <div className="song-timeline">
-        <input aria-label="Position dans le morceau" type="range" min="0" max={duration || 1} step="0.1" value={Math.min(time, duration)} disabled={!ready} onChange={event => seek(Number(event.target.value))} />
+        <input aria-label={t('player.position')} type="range" min="0" max={duration || 1} step="0.1" value={Math.min(time, duration)} disabled={!ready} onChange={event => seek(Number(event.target.value))} />
         <div className="timeline-time"><span>{formatTime(time)}</span><span>{formatTime(duration)}</span></div>
       </div>
-      <label className="speed-control">Vitesse de lecture
-        <select aria-label="Vitesse de lecture" value={speed} onChange={event => changeSpeed(Number(event.target.value))} disabled={!ready}>
+      <label className="speed-control">{t('player.speed')}
+        <select aria-label={t('player.speed')} value={speed} onChange={event => changeSpeed(Number(event.target.value))} disabled={!ready}>
           <option value="0.75">0,75×</option><option value="1">1×</option><option value="1.25">1,25×</option><option value="1.5">1,5×</option>
         </select>
       </label>
-      <div className="pitch-control"><span>Transposition du son et des accords</span><div><button type="button" aria-label="Baisser la tonalité du son" disabled={!pitchAvailable || transposeSteps <= -6} onClick={() => changeTranspose(transposeSteps - 1)}>−</button><strong>{transposeSteps > 0 ? `+${transposeSteps}` : transposeSteps} {Math.abs(transposeSteps) === 1 ? 'demi-ton' : 'demi-tons'}</strong><button type="button" aria-label="Monter la tonalité du son" disabled={!pitchAvailable || transposeSteps >= 6} onClick={() => changeTranspose(transposeSteps + 1)}>+</button></div></div>
+      <div className="pitch-control"><span>{t('player.pitch')}</span><div><button type="button" aria-label={t('player.lowerPitch')} disabled={!pitchAvailable || transposeSteps <= -6} onClick={() => changeTranspose(transposeSteps - 1)}>−</button><strong>{transposeSteps > 0 ? `+${transposeSteps}` : transposeSteps} {Math.abs(transposeSteps) === 1 ? t('player.semitone') : t('player.semitones')}</strong><button type="button" aria-label={t('player.raisePitch')} disabled={!pitchAvailable || transposeSteps >= 6} onClick={() => changeTranspose(transposeSteps + 1)}>+</button></div></div>
       <div className="loop-controls">
-        <button type="button" disabled={!ready} onClick={markLoopStart}>Début A <span>{loopStart === null ? '—:——' : formatTime(loopStart)}</span></button>
-        <button type="button" disabled={!ready || loopStart === null} onClick={markLoopEnd}>Fin B <span>{loopEnd === null ? '—:——' : formatTime(loopEnd)}</span></button>
-        <button type="button" className={loopEnabled ? 'loop-active' : ''} disabled={!ready || loopStart === null || loopEnd === null || loopEnd <= loopStart} aria-pressed={loopEnabled} onClick={toggleLoop}>{loopEnabled ? 'Boucle activée' : 'Répéter le passage'}</button>
+        <button type="button" disabled={!ready} onClick={markLoopStart}>{t('player.loopStart')} <span>{loopStart === null ? '—:——' : formatTime(loopStart)}</span></button>
+        <button type="button" disabled={!ready || loopStart === null} onClick={markLoopEnd}>{t('player.loopEnd')} <span>{loopEnd === null ? '—:——' : formatTime(loopEnd)}</span></button>
+        <button type="button" className={loopEnabled ? 'loop-active' : ''} disabled={!ready || loopStart === null || loopEnd === null || loopEnd <= loopStart} aria-pressed={loopEnabled} onClick={toggleLoop}>{loopEnabled ? t('player.loopOn') : t('player.loopRepeat')}</button>
       </div>
       {job.stems.map(s => (
         <div key={s.name} className="track">
-          <span>{LABELS[s.name] ?? s.name}</span>
-          <label className="track-volume">Volume<input aria-label={`Volume ${LABELS[s.name] ?? s.name}`} type="range" min="0" max="1" step="0.01" value={volumes[job.stems.indexOf(s)] ?? 1} onChange={event => setVolumes(current => current.map((value, index) => index === job.stems.indexOf(s) ? Number(event.target.value) : value))} /></label>
+          <span>{t(`stem.${s.name}` as TranslationKey) || LABELS[s.name] || s.name}</span>
+          <label className="track-volume">{t('player.volume')}<input aria-label={`${t('player.volume')} ${t(`stem.${s.name}` as TranslationKey) || LABELS[s.name] || s.name}`} type="range" min="0" max="1" step="0.01" value={volumes[job.stems.indexOf(s)] ?? 1} onChange={event => setVolumes(current => current.map((value, index) => index === job.stems.indexOf(s) ? Number(event.target.value) : value))} /></label>
           <button aria-pressed={muted.includes(s.name)}
             onClick={() => setMuted(m => m.includes(s.name)
               ? m.filter(n => n !== s.name) : [...m, s.name])}>
-            {muted.includes(s.name) ? 'Réactiver' : 'Couper'}
+            {muted.includes(s.name) ? t('player.unmute') : t('player.mute')}
           </button>
           <button aria-pressed={solo === s.name}
             onClick={() => setSolo(solo === s.name ? null : s.name)}>
-            {solo === s.name ? 'Quitter solo' : 'Solo'}
+            {solo === s.name ? t('player.exitSolo') : t('player.solo')}
           </button>
-          <button onClick={() => void downloadStem(s)} disabled={downloading === s.name}>{downloading === s.name ? 'Préparation…' : 'Télécharger'}</button>
+          <button onClick={() => void downloadStem(s)} disabled={downloading === s.name}>{downloading === s.name ? t('player.preparing') : t('player.download')}</button>
         </div>
       ))}
       <Accords jobId={job.id} getTime={getTime} steps={transposeSteps} setSteps={changeTranspose} />

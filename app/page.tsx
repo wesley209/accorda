@@ -3,11 +3,12 @@ import { useEffect, useState, type CSSProperties } from 'react'
 import type { Session } from '@supabase/supabase-js'
 import { supabase } from '../lib/supabase'
 import Chants from '../components/Chants'
+import { usePreferences } from '../lib/preferences'
 
 const MAX = 50 * 1024 * 1024
 type CreditPack = { id: number; name: string; credits: number; price_xof: number; active: boolean }
 
-function getMediaDuration(file: File) {
+function getMediaDuration(file: File, durationError: string) {
   return new Promise<number>((resolve, reject) => {
     const url = URL.createObjectURL(file)
     const media = document.createElement(file.type.startsWith('video/') ? 'video' : 'audio')
@@ -15,11 +16,11 @@ function getMediaDuration(file: File) {
     media.onloadedmetadata = () => {
       URL.revokeObjectURL(url)
       if (Number.isFinite(media.duration) && media.duration > 0) resolve(media.duration)
-      else reject(new Error('Impossible de lire la durée de ce fichier.'))
+      else reject(new Error(durationError))
     }
     media.onerror = () => {
       URL.revokeObjectURL(url)
-      reject(new Error('Impossible de lire la durée de ce fichier.'))
+      reject(new Error(durationError))
     }
     media.src = url
   })
@@ -30,6 +31,7 @@ function Brand() {
 }
 
 export default function Page() {
+  const { t } = usePreferences()
   const [session, setSession] = useState<Session | null>(null)
   const [msg, setMsg] = useState('')
   const [busy, setBusy] = useState(false)
@@ -69,7 +71,7 @@ export default function Page() {
   async function recharge(pack: CreditPack) {
     if (!session || purchasingPack !== null) return
     setPurchasingPack(pack.id)
-    setMsg('Préparation du paiement Mobile Money…')
+    setMsg(t('library.creditPrepare'))
     try {
       const response = await fetch('/api/payments/checkout', {
         method: 'POST',
@@ -77,7 +79,7 @@ export default function Page() {
         body: JSON.stringify({ packId: pack.id }),
       })
       const result = await response.json()
-      if (!response.ok) throw new Error(result.error ?? 'Impossible de préparer le paiement.')
+      if (!response.ok) throw new Error(result.error ?? t('library.packUnavailable'))
       window.location.assign(result.checkoutUrl)
     } catch (e) {
       setMsg((e as Error).message)
@@ -87,12 +89,12 @@ export default function Page() {
 
   async function upload(file: File) {
     if (!session) return
-    if (file.size > MAX) return setMsg('Fichier trop gros (50 Mo maximum).')
+    if (file.size > MAX) return setMsg(t('library.tooLarge'))
     setBusy(true)
-    setMsg('Calcul du coût en crédits…')
+    setMsg(t('library.uploadCost'))
     let uploadedPath: string | null = null
     try {
-      const durationSeconds = await getMediaDuration(file)
+      const durationSeconds = await getMediaDuration(file, t('library.durationError'))
       const quoteResponse = await fetch('/api/jobs/quote', {
         method: 'POST',
         headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
@@ -100,7 +102,7 @@ export default function Page() {
       })
       const quote = await quoteResponse.json()
       if (!quoteResponse.ok) throw new Error(quote.error ?? 'Crédits insuffisants. Recharge ton solde depuis le menu en haut.')
-      setMsg(`Envoi en cours · ${quote.cost} crédit${quote.cost === 1 ? '' : 's'} estimé${quote.cost === 1 ? '' : 's'}…`)
+      setMsg(t('library.uploadingCost', { cost: quote.cost }))
       const ext = file.name.split('.').pop()?.toLowerCase()
       const path = `${session.user.id}/${crypto.randomUUID()}.${ext}`
       const up = await supabase.storage.from('audio').upload(path, file)
@@ -113,10 +115,10 @@ export default function Page() {
       })
       if (!res.ok) throw new Error((await res.json()).error)
       uploadedPath = null
-      setMsg('Chant envoyé. Il apparaîtra ici dès qu’il sera prêt.')
+      setMsg(t('library.uploadSuccess'))
     } catch (e) {
       if (uploadedPath) await supabase.storage.from('audio').remove([uploadedPath])
-      setMsg(`Envoi échoué : ${(e as Error).message}`)
+      setMsg(t('library.uploadFailed', { error: (e as Error).message }))
     } finally {
       setBusy(false)
     }
@@ -124,28 +126,28 @@ export default function Page() {
 
   if (session) return (
     <main className="library-shell" id="top">
-      <nav className="app-nav"><Brand /><div className="nav-user"><div className="credits-widget"><span className="credit-count">{creditBalance === null ? '…' : creditBalance}</span><span>crédits</span><details className="credit-shop"><summary>Recharger</summary><div className="credit-packs">{creditPacks.map(pack => <button type="button" key={pack.id} disabled={purchasingPack !== null} onClick={() => void recharge(pack)}><strong>{pack.name}</strong><span>{pack.credits} crédits</span><small>{new Intl.NumberFormat('fr-FR').format(pack.price_xof)} XOF</small></button>)}</div></details></div><a className="text-button profile-nav-link" href="/espace">Mon espace</a><span className="user-email">{session.user.email}</span><button className="text-button" onClick={() => supabase.auth.signOut()}>Déconnexion</button></div></nav>
-      {!songDetailOpen && <section className="library-intro"><span className="eyebrow"><i className="live-dot" /> TON ESPACE MUSICAL</span><h1>Ton répertoire,<br /><em>à portée d’oreille.</em></h1><p>Importe un morceau et retrouve chaque partie, isolée et prête à travailler.</p></section>}
+      <nav className="app-nav"><Brand /><div className="nav-user"><div className="credits-widget"><span className="credit-count">{creditBalance === null ? '…' : creditBalance}</span><span>{t('nav.credits')}</span><details className="credit-shop"><summary>{t('nav.recharge')}</summary><div className="credit-packs">{creditPacks.map(pack => <button type="button" key={pack.id} disabled={purchasingPack !== null} onClick={() => void recharge(pack)}><strong>{pack.name}</strong><span>{pack.credits} {t('nav.credits')}</span><small>{new Intl.NumberFormat('fr-FR').format(pack.price_xof)} XOF</small></button>)}</div></details></div><a className="text-button profile-nav-link" href="/espace">{t('nav.profile')}</a><span className="user-email">{session.user.email}</span><button className="text-button" onClick={() => supabase.auth.signOut()}>{t('nav.logout')}</button></div></nav>
+      {!songDetailOpen && <section className="library-intro"><span className="eyebrow"><i className="live-dot" /> {t('library.eyebrow')}</span><h1>{t('library.title1')}<br /><em>{t('library.title2')}</em></h1><p>{t('library.description')}</p></section>}
       {!songDetailOpen && <label className={`drop ${busy ? 'is-busy' : ''}`}>
-        <span className="upload-icon">↑</span><span className="upload-copy"><strong>{busy ? 'Envoi en cours…' : 'Dépose ton morceau ici'}</strong><small>ou clique pour choisir un fichier · audio ou vidéo · 50 Mo max</small></span><span className="upload-cta">Choisir un fichier</span>
+        <span className="upload-icon">↑</span><span className="upload-copy"><strong>{busy ? t('library.uploading') : t('library.drop')}</strong><small>{t('library.uploadHelp')}</small></span><span className="upload-cta">{t('library.choose')}</span>
         <input type="file" accept="audio/*,video/*" disabled={busy} onChange={e => { const f = e.target.files?.[0]; if (f) upload(f); e.target.value = '' }} />
       </label>}
       {msg && <p className="status-message" role="status">{msg}</p>}
       <Chants onDetailChange={setSongDetailOpen} />
-      {!songDetailOpen && <footer className="footer"><Brand /><span>Fais de la place à chaque partie.</span></footer>}
+      {!songDetailOpen && <footer className="footer"><Brand /><span>{t('home.tagline')}</span></footer>}
     </main>
   )
 
   return (
     <main className="landing" id="top">
-      <nav className="landing-nav"><Brand /><a className="nav-login" href="/login">Déjà membre ? <strong>Se connecter</strong></a></nav>
+      <nav className="landing-nav"><Brand /><a className="nav-login" href="/login">{t('nav.loginPrompt')} <strong>{t('nav.login')}</strong></a></nav>
       <section className="hero page-enter">
-        <div className="hero-copy"><span className="eyebrow"><i className="live-dot" /> LE STUDIO DES MUSICIENS</span><h1>Entends chaque<br />partie. <em>Maîtrise<br />ton morceau.</em></h1><p className="hero-description">Sépare les voix et les instruments, retrouve les accords et travaille ton chant à ton rythme.</p><a className="hero-cta" href="/inscription">Commencer gratuitement</a><div className="trust-note"><span className="mini-avatars"><i>♪</i><i>♫</i><i>♬</i></span><span>Pour les musiciens, les chorales<br />et celles et ceux qui apprennent.</span></div></div>
-        <div className="hero-art" aria-label="Illustration des quatre pistes musicales"><div className="art-glow" /><div className="art-topline"><span>APERÇU DES PISTES</span><span className="art-live"><i className="live-dot" /> ANALYSE</span></div><div className="waveform"><div className="wave-label">♫ <span>Un chant, quatre pistes</span></div><div className="wave-bars">{Array.from({ length: 52 }, (_, i) => <i key={i} style={{ '--bar': `${18 + ((i * 37 + i * i * 11) % 76)}%` } as CSSProperties} />)}</div></div><div className="track-list"><div className="art-track vocal"><span className="track-symbol">◖</span><span>Voix</span><span className="track-pill">ISOLÉE</span><div className="track-mini">{Array.from({ length: 22 }, (_, i) => <i key={i} style={{ '--bar': `${20 + ((i * 19 + 23) % 74)}%` } as CSSProperties} />)}</div></div><div className="art-track drums"><span className="track-symbol">▦</span><span>Batterie</span><span className="track-pill">PRÊTE</span><div className="track-mini">{Array.from({ length: 22 }, (_, i) => <i key={i} style={{ '--bar': `${20 + ((i * 31 + 14) % 74)}%` } as CSSProperties} />)}</div></div><div className="art-track bass"><span className="track-symbol">⌁</span><span>Basse</span><span className="track-pill">PRÊTE</span><div className="track-mini">{Array.from({ length: 22 }, (_, i) => <i key={i} style={{ '--bar': `${20 + ((i * 23 + 9) % 74)}%` } as CSSProperties} />)}</div></div><div className="art-track other"><span className="track-symbol">✳</span><span>Autres</span><span className="track-pill">PRÊTE</span><div className="track-mini">{Array.from({ length: 22 }, (_, i) => <i key={i} style={{ '--bar': `${20 + ((i * 27 + 35) % 74)}%` } as CSSProperties} />)}</div></div></div><div className="art-bottom"><span><b>♫</b> Détection des accords</span><span className="key-chip">TONALITÉ <strong>LA mineur</strong></span></div><div className="floating-note note-one">♫</div><div className="floating-note note-two">♩</div></div>
+        <div className="hero-copy"><span className="eyebrow"><i className="live-dot" /> {t('home.eyebrow')}</span><h1>{t('home.head1')}<br />{t('home.head2')} <em>{t('home.head3')}<br />{t('home.head4')}</em></h1><p className="hero-description">{t('home.description')}</p><a className="hero-cta" href="/inscription">{t('home.start')}</a><div className="trust-note"><span className="mini-avatars"><i>♪</i><i>♫</i><i>♬</i></span><span>{t('home.audience')}</span></div></div>
+        <div className="hero-art" aria-label={t('home.preview')}><div className="art-glow" /><div className="art-topline"><span>{t('home.preview')}</span><span className="art-live"><i className="live-dot" /> {t('home.analysis')}</span></div><div className="waveform"><div className="wave-label">♫ <span>{t('home.oneSong')}</span></div><div className="wave-bars">{Array.from({ length: 52 }, (_, i) => <i key={i} style={{ '--bar': `${18 + ((i * 37 + i * i * 11) % 76)}%` } as CSSProperties} />)}</div></div><div className="track-list"><div className="art-track vocal"><span className="track-symbol">◖</span><span>{t('stem.vocals')}</span><span className="track-pill">{t('home.isolated')}</span><div className="track-mini">{Array.from({ length: 22 }, (_, i) => <i key={i} style={{ '--bar': `${20 + ((i * 19 + 23) % 74)}%` } as CSSProperties} />)}</div></div><div className="art-track drums"><span className="track-symbol">▦</span><span>{t('stem.drums')}</span><span className="track-pill">{t('home.ready')}</span><div className="track-mini">{Array.from({ length: 22 }, (_, i) => <i key={i} style={{ '--bar': `${20 + ((i * 31 + 14) % 74)}%` } as CSSProperties} />)}</div></div><div className="art-track bass"><span className="track-symbol">⌁</span><span>{t('stem.bass')}</span><span className="track-pill">{t('home.ready')}</span><div className="track-mini">{Array.from({ length: 22 }, (_, i) => <i key={i} style={{ '--bar': `${20 + ((i * 23 + 9) % 74)}%` } as CSSProperties} />)}</div></div><div className="art-track other"><span className="track-symbol">✳</span><span>{t('stem.other')}</span><span className="track-pill">{t('home.ready')}</span><div className="track-mini">{Array.from({ length: 22 }, (_, i) => <i key={i} style={{ '--bar': `${20 + ((i * 27 + 35) % 74)}%` } as CSSProperties} />)}</div></div></div><div className="art-bottom"><span><b>♫</b> {t('home.chords')}</span><span className="key-chip">{t('home.key')} <strong>{t('home.sampleKey')}</strong></span></div><div className="floating-note note-one">♫</div><div className="floating-note note-two">♩</div></div>
       </section>
-      <section className="feature-strip"><div><span className="feature-no">01</span><span><strong>Chaque piste à sa place</strong><small>Voix, batterie, basse et instruments séparés.</small></span></div><div><span className="feature-no">02</span><span><strong>Les accords sous les yeux</strong><small>Tonalité et piano synchronisés au morceau.</small></span></div><div><span className="feature-no">03</span><span><strong>Travaille à ta façon</strong><small>Écoute, coupe ou isole une partie.</small></span></div></section>
-      <section className="auth-section" id="compte"><div className="auth-pitch"><span className="eyebrow">À TOI DE JOUER</span><h2>Le prochain refrain<br />commence <em>ici.</em></h2><p>Crée ton espace et retrouve tes morceaux au même endroit.</p><div className="auth-details"><span>♪</span> Audio et vidéo · jusqu’à 50 Mo</div><div className="auth-details"><span>♫</span> Un espace pour chaque morceau</div></div><a className="hero-cta" href="/inscription">Créer mon compte</a></section>
-      <footer className="footer landing-footer"><Brand /><span>Fais de la place à chaque partie.</span><a href="#top">Retour en haut</a></footer>
+      <section className="feature-strip"><div><span className="feature-no">01</span><span><strong>{t('home.feature1')}</strong><small>{t('home.feature1d')}</small></span></div><div><span className="feature-no">02</span><span><strong>{t('home.feature2')}</strong><small>{t('home.feature2d')}</small></span></div><div><span className="feature-no">03</span><span><strong>{t('home.feature3')}</strong><small>{t('home.feature3d')}</small></span></div></section>
+      <section className="auth-section" id="compte"><div className="auth-pitch"><span className="eyebrow">{t('home.ctaEyebrow')}</span><h2>{t('home.ctaTitle1')}<br />{t('home.ctaTitle2')} <em>{t('home.ctaEnd')}</em></h2><p>{t('home.ctaDescription')}</p><div className="auth-details"><span>♪</span> {t('home.audioVideo')}</div><div className="auth-details"><span>♫</span> {t('home.oneSpace')}</div></div><a className="hero-cta" href="/inscription">{t('home.createAccount')}</a></section>
+      <footer className="footer landing-footer"><Brand /><span>{t('home.tagline')}</span><a href="#top">{t('home.top')}</a></footer>
     </main>
   )
 }

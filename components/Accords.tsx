@@ -1,6 +1,7 @@
 'use client'
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
+import { usePreferences } from '../lib/preferences'
 
 const NOTES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B']
 const BLACK = [1, 3, 6, 8, 10]
@@ -26,6 +27,7 @@ function keysOf(label: string) {
 }
 
 export default function Accords({ jobId, getTime, steps, setSteps }: { jobId: string; getTime: () => number; steps: number; setSteps: (next: number) => void }) {
+  const { t } = usePreferences()
   const [chords, setChords] = useState<Chord[]>([])
   const [musicalKey, setMusicalKey] = useState('')
   const [time, setTime] = useState(0)
@@ -46,7 +48,7 @@ export default function Accords({ jobId, getTime, steps, setSteps }: { jobId: st
     return () => clearInterval(timer)
   }, [getTime])
 
-  if (!chords.length) return <p>Aucun accord disponible.</p>
+  if (!chords.length) return <p>{t('chords.none')}</p>
 
   const current = chords.find(c => time >= c.start_s && time < c.end_s)
   const label = current ? shift(current.chord, steps) : ''
@@ -59,7 +61,7 @@ export default function Accords({ jobId, getTime, steps, setSteps }: { jobId: st
     if (editing === null) return
     const visibleValue = draft.trim()
     if (!/^[A-G](?:#)?(?:m7|maj7|m|7|sus2|sus4|dim|aug)?$/.test(visibleValue)) {
-      setMessage('Entre un accord valide, par exemple Am, F#7 ou Cmaj7.')
+      setMessage(t('chords.invalid'))
       return
     }
     const value = shift(visibleValue, -steps)
@@ -68,29 +70,29 @@ export default function Accords({ jobId, getTime, steps, setSteps }: { jobId: st
     const { error } = await supabase.from('chords').update({ chord: value }).eq('id', editing).eq('job_id', jobId)
     setSaving(false)
     if (error) {
-      setMessage(`Enregistrement impossible : ${error.message}`)
+      setMessage(`${t('chords.saveError')}: ${error.message}`)
       return
     }
     setChords(items => items.map(item => item.id === editing ? { ...item, chord: value } : item))
     setEditing(null)
-    setMessage('Accord corrigé.')
+    setMessage(t('chords.saved'))
   }
 
   return (
     <div className="card">
-      <p>Tonalité : {shift(musicalKey, steps)}</p>
+      <p>{t('chords.key')}: {shift(musicalKey, steps)}</p>
       <div className="row">
-        <button onClick={() => setSteps(steps - 1)} aria-label="Baisser d'un demi-ton">−</button>
-        <span>Transposition : {steps > 0 ? `+${steps}` : steps}</span>
-        <button onClick={() => setSteps(steps + 1)} aria-label="Monter d'un demi-ton">+</button>
+        <button onClick={() => setSteps(steps - 1)} aria-label={t('player.lowerPitch')}>−</button>
+        <span>{t('chords.transpose')}: {steps > 0 ? `+${steps}` : steps}</span>
+        <button onClick={() => setSteps(steps + 1)} aria-label={t('player.raisePitch')}>+</button>
       </div>
       <p className="chord">{label || '…'}</p>
-      <p className="soft row">Ensuite : {next ? shift(next.chord, steps) : 'fin'}</p>
+      <p className="soft row">{t('chords.next')}: {next ? shift(next.chord, steps) : t('chords.end')}</p>
       {current && <div className="chord-edit">
         {editing === current.id ? <>
-          <label htmlFor="chord-correction">Corriger cet accord</label>
-          <div className="chord-edit-row"><input id="chord-correction" value={draft} onChange={event => setDraft(event.target.value)} maxLength={10} /><button type="button" disabled={saving} onClick={() => void saveChord()}>{saving ? 'Enregistrement…' : 'Enregistrer'}</button><button type="button" onClick={() => { setEditing(null); setMessage('') }}>Annuler</button></div>
-        </> : <button type="button" className="edit-chord-button" onClick={() => { setDraft(label); setEditing(current.id); setMessage('') }}>Corriger l’accord</button>}
+          <label htmlFor="chord-correction">{t('chords.edit')}</label>
+          <div className="chord-edit-row"><input id="chord-correction" value={draft} onChange={event => setDraft(event.target.value)} maxLength={10} /><button type="button" disabled={saving} onClick={() => void saveChord()}>{saving ? t('chords.saving') : t('chords.save')}</button><button type="button" onClick={() => { setEditing(null); setMessage('') }}>{t('chords.cancel')}</button></div>
+        </> : <button type="button" className="edit-chord-button" onClick={() => { setDraft(label); setEditing(current.id); setMessage('') }}>{t('chords.edit')}</button>}
         {message && <p role="status">{message}</p>}
       </div>}
       <div style={{ position: 'relative', height: 120 }}>
