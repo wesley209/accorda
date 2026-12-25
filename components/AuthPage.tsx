@@ -8,6 +8,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [fullName, setFullName] = useState('')
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
   const [musicianStatus, setMusicianStatus] = useState('')
@@ -32,6 +33,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
           ...credentials,
           options: {
             data: {
+              full_name: fullName.trim(),
               musician_status: musicianStatus,
               instruments: [...instruments.filter(item => item !== 'Autre'), ...(instruments.includes('Autre') && otherInstrument.trim() ? [otherInstrument.trim()] : [])],
               discovery_source: discoverySource,
@@ -61,6 +63,10 @@ export default function AuthPage({ mode }: { mode: 'login' | 'signup' }) {
         <div className="auth-card auth-card-enter" key={mode}>
           <div className="auth-heading"><div><span className="eyebrow">TON ESPACE, TON SON</span><h2>{signup ? 'Créer un compte' : 'Se connecter'}</h2></div><span className="auth-note">{signup ? <>GRATUIT<br />POUR DÉMARRER</> : <>HEUREUX DE<br />TE REVOIR</>}</span></div>
           <form onSubmit={e => { e.preventDefault(); void submit() }}>
+            {signup && <>
+              <label className="field-label" htmlFor="auth-name">Ton nom ou pseudo</label>
+              <input id="auth-name" type="text" autoComplete="name" maxLength={100} placeholder="Comment t’appelle-t-on ?" required value={fullName} onChange={e => setFullName(e.target.value)} />
+            </>}
             <label className="field-label" htmlFor="auth-email">Adresse e-mail</label>
             <input id="auth-email" type="email" autoComplete="email" placeholder="toi@exemple.com" required value={email} onChange={e => setEmail(e.target.value)} />
             <label className="field-label" htmlFor="auth-password">Mot de passe</label>
