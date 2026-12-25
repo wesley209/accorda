@@ -301,7 +301,9 @@ function Lecteur({ job }: { job: Job }) {
       <h3>{job.title}</h3>
       {error && <p role="alert">{error}</p>}
       <button className="primary" onClick={() => void toggle()} disabled={!ready}>
-        {!ready ? 'Chargement des pistes…' : playing ? 'Pause' : time > 0 && time < duration ? 'Reprendre' : 'Écouter'}
+        {!ready
+          ? <span className="audio-loading" role="status" aria-label="Chargement des pistes">{Array.from({ length: 5 }, (_, index) => <i key={index} />)}</span>
+          : playing ? 'Pause' : time > 0 && time < duration ? 'Reprendre' : 'Écouter'}
       </button>
       <div className="song-timeline">
         <input aria-label="Position dans le morceau" type="range" min="0" max={duration || 1} step="0.1" value={Math.min(time, duration)} disabled={!ready} onChange={event => seek(Number(event.target.value))} />
