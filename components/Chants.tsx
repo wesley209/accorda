@@ -51,7 +51,7 @@ export default function Chants({ onDetailChange }: { onDetailChange?: (open: boo
       {error && <p role="alert">{error}</p>}
       {jobs.length === 0 && <p>Envoie un premier chant.</p>}
       {jobs.map(j => (
-        <button key={j.id} className="song" aria-pressed={open?.id === j.id}
+        <button key={j.id} className="song"
           disabled={j.status !== 'done'} onClick={() => setOpen(j)}>
           <span>{j.title}</span><span className="song-meta"><small>{STATUS[j.status]}</small>{j.error && <small className="job-error">{j.error}</small>}</span>
         </button>
